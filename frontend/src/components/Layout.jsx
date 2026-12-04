@@ -17,12 +17,14 @@ import {
   User,
   LogOut,
   HelpCircle,
-  Globe
+  Globe,
+  ChevronDown,
 } from 'lucide-react'
+import { useFarmContext } from '../hooks/useApi'
 import './Layout.css'
 
 const navigation = [
-  { path: '/dashboard', label: 'Vue d\'ensemble', icon: LayoutDashboard },
+  { path: '/dashboard', label: "Vue d'ensemble", icon: LayoutDashboard },
   { path: '/farms', label: 'Mes exploitations', icon: MapPin },
   { path: '/monitoring', label: 'Surveillance', icon: Eye },
   { path: '/crops', label: 'Cultures et rotations', icon: Leaf },
@@ -45,7 +47,9 @@ export default function Layout() {
     }
     return false
   })
+  const [showFarmDropdown, setShowFarmDropdown] = useState(false)
   const location = useLocation()
+  const { farms, selectedFarm, selectedFarmId, selectFarm, loading: farmsLoading } = useFarmContext()
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', darkMode)
@@ -56,7 +60,10 @@ export default function Layout() {
     setSidebarOpen(false)
   }, [location.pathname])
 
-  const currentFarm = { name: 'Exploitation Demo', region: 'Nouvelle-Aquitaine, France' }
+  const handleFarmSelect = (farmId) => {
+    selectFarm(farmId)
+    setShowFarmDropdown(false)
+  }
 
   return (
     <div className="layout">
@@ -123,12 +130,60 @@ export default function Layout() {
 
         {!sidebarCollapsed && (
           <div className="sidebar-footer">
-            <div className="current-farm">
-              <MapPin size={16} aria-hidden="true" />
-              <div>
-                <p className="farm-name">{currentFarm.name}</p>
-                <p className="farm-region">{currentFarm.region}</p>
-              </div>
+            <div className="current-farm-dropdown">
+              <button
+                className="current-farm-trigger"
+                onClick={() => setShowFarmDropdown(!showFarmDropdown)}
+                aria-haspopup="listbox"
+                aria-expanded={showFarmDropdown}
+                aria-label={selectedFarm ? `Exploitation actuelle: ${selectedFarm.name}` : 'Sélectionner une exploitation'}
+              >
+                <MapPin size={16} aria-hidden="true" />
+                <div className="farm-info">
+                  <p className="farm-name">
+                    {selectedFarm?.name || (farmsLoading ? 'Chargement...' : 'Aucune exploitation')}
+                  </p>
+                  {selectedFarm && <p className="farm-region">{selectedFarm.region}, {selectedFarm.country}</p>}
+                </div>
+                <ChevronDown size={14} aria-hidden="true" />
+              </button>
+
+              {showFarmDropdown && (
+                <div className="farm-dropdown-menu" role="listbox">
+                  {farmsLoading ? (
+                    <div className="dropdown-loading"><span className="spinner" style={{width: 16, height: 16}} /> Chargement...</div>
+                  ) : farms.length === 0 ? (
+                    <div className="dropdown-empty">
+                      <p>Aucune exploitation</p>
+                      <NavLink to="/farms" className="btn btn-primary btn-sm" onClick={() => setShowFarmDropdown(false)}>
+                        Créer une exploitation
+                      </NavLink>
+                    </div>
+                  ) : (
+                    <ul role="listbox" className="farm-dropdown-list">
+                      {farms.map(farm => (
+                        <li key={farm.id} role="option" aria-selected={farm.id === selectedFarmId}>
+                          <button
+                            className={`farm-dropdown-item ${farm.id === selectedFarmId ? 'selected' : ''}`}
+                            onClick={() => handleFarmSelect(farm.id)}
+                          >
+                            <div className="farm-dropdown-info">
+                              <strong>{farm.name}</strong>
+                              <span>{farm.region}, {farm.country} · {farm.area_hectares} ha</span>
+                            </div>
+                            {farm.id === selectedFarmId && <MapPin size={16} aria-hidden="true" />}
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  <div className="dropdown-footer">
+                    <NavLink to="/farms" className="btn btn-ghost btn-sm" onClick={() => setShowFarmDropdown(false)}>
+                      Gérer les exploitations
+                    </NavLink>
+                  </div>
+                </div>
+              )}
             </div>
           </div>
         )}
